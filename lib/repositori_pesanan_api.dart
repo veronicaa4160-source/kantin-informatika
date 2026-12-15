@@ -7,10 +7,9 @@ import 'repositori_pesanan.dart';
 
 class RepositoriPesananApi implements RepositoriPesanan {
   RepositoriPesananApi({
-    required LayananApi layanan,
-    required SumberLokalMenu lokal,
-  }) : _layanan = layanan,
-       _lokal = lokal;
+    required this._layanan,
+    required this._lokal,
+  });
 
   final LayananApi _layanan;
   final SumberLokalMenu _lokal;

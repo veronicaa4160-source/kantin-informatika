@@ -12,7 +12,9 @@ Future<String?> siapkanNotifikasi() async {
     return null;
   }
 
-  final token = await fcm.getToken();
+  final tokenFuture = fcm.onRegistered.first;
+  await fcm.register();
+  final token = await tokenFuture;
   debugPrint('TOKEN FCM: $token');
 
   return token;
