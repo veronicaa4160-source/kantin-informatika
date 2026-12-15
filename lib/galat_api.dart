@@ -5,11 +5,15 @@ sealed class GagalApi implements Exception {
 
 class GagalJaringan extends GagalApi {
   GagalJaringan(super.pesan);
+
+  @override
+  String toString() => pesan;
 }
 
 class GagalValidasi extends GagalApi {
-  GagalValidasi(this.kolom) : super('Periksa kembali isian Anda');
-  final Map<String, List<String>> kolom;
+  GagalValidasi(this.errors) : super('Periksa kembali isian Anda');
+  final Map<String, List<String>> errors;
+  Map<String, List<String>> get kolom => errors;
 }
 
 class GagalKonflik extends GagalApi {
@@ -19,4 +23,7 @@ class GagalKonflik extends GagalApi {
 class GagalServer extends GagalApi {
   GagalServer(this.kode, super.pesan);
   final int kode;
+
+  @override
+  String toString() => 'Server $kode: $pesan';
 }

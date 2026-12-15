@@ -8,6 +8,9 @@ import 'package:http/http.dart' as http;
 import 'configuration.dart';
 import 'menu.dart';
 import 'draft_pesanan.dart';
+import 'galat_api.dart';
+
+export 'galat_api.dart';
 
 class LayananApi {
   // Mengambil daftar menu (GET)
@@ -120,42 +123,4 @@ Future<http.Response> _kirim(Future<http.Response> Function() aksi) async {
   } on http.ClientException {
     throw GagalJaringan('Sambungan terputus');
   }
-}
-
-// Class untuk jenis-jenis galat
-class GagalJaringan implements Exception {
-  final String pesan;
-
-  GagalJaringan(this.pesan);
-
-  @override
-  String toString() => pesan;
-}
-
-class GagalServer implements Exception {
-  final int statusCode;
-  final String pesan;
-
-  GagalServer(this.statusCode, this.pesan);
-
-  @override
-  String toString() => 'Server $statusCode: $pesan';
-}
-
-class GagalValidasi implements Exception {
-  final Map<String, List<String>> errors;
-
-  GagalValidasi(this.errors);
-
-  @override
-  String toString() => 'Validasi gagal: $errors';
-}
-
-class GagalKonflik implements Exception {
-  final String pesan;
-
-  GagalKonflik(this.pesan);
-
-  @override
-  String toString() => pesan;
 }

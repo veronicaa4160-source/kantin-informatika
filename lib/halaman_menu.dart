@@ -1,24 +1,22 @@
-
 import 'package:flutter/material.dart';
 
 import 'menu.dart';
 import 'kartu_menu.dart';
 import 'halaman_rinci_menu.dart';
-import 'layanan_api.dart';
-
-enum KeadaanMuat { awal, memuat, berhasil, gagal }
+import 'provider_menu.dart';
 
 class HalamanMenu extends StatefulWidget {
-  const HalamanMenu({super.key});
+  const HalamanMenu({super.key, this.provider});
+
+  final ProviderMenu? provider;
 
   @override
   State<HalamanMenu> createState() => _HalamanMenuState();
 }
 
 class _HalamanMenuState extends State<HalamanMenu> {
-  KeadaanMuat _keadaan = KeadaanMuat.awal;
-  List<Menu> _daftar = const [];
-  String? _pesanGalat;
+  late final ProviderMenu _provider;
+  late final bool _memilikiProvider;
 
   String _kategoriTerpilih = 'semua';
   bool _tampilanGrid = false;
@@ -28,59 +26,51 @@ class _HalamanMenuState extends State<HalamanMenu> {
   @override
   void initState() {
     super.initState();
+
     _kataKunci = TextEditingController();
+
+    _memilikiProvider = widget.provider == null;
+    _provider = widget.provider ?? ProviderMenu();
+    _provider.addListener(_perbarui);
+
     _muat();
+  }
+
+  void _perbarui() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
     _kataKunci.dispose();
+    _provider.removeListener(_perbarui);
+
+    if (_memilikiProvider) {
+      _provider.dispose();
+    }
+
     super.dispose();
   }
 
   Future<void> _muat() async {
-    setState(() {
-      _keadaan = KeadaanMuat.memuat;
-      _pesanGalat = null;
-    });
-
-    try {
-      final hasil = await LayananApi().ambilMenu();
-
-      if (!mounted) return;
-
-      setState(() {
-        _daftar = hasil;
-        _keadaan = KeadaanMuat.berhasil;
-      });
-    } on GagalJaringan catch (e) {
-      _tandaiGagal(e.pesan);
-    } on GagalKonflik catch (e) {
-      _tandaiGagal(e.pesan);
-    } on GagalServer catch (e) {
-      _tandaiGagal(
-        'Ada gangguan di server kami (${e.statusCode})',
-      );
-    } on GagalValidasi catch (e) {
-      _tandaiGagal('Validasi gagal: ${e.errors}');
-    } catch (e) {
-      _tandaiGagal('Terjadi kesalahan: $e');
-    }
+    await _provider.muat();
   }
 
-  void _tandaiGagal(String pesan) {
-    if (!mounted) return;
+  String _format(DateTime? waktu) {
+    if (waktu == null) return '-';
 
-    setState(() {
-      _keadaan = KeadaanMuat.gagal;
-      _pesanGalat = pesan;
-    });
+    final jam = waktu.hour.toString().padLeft(2, '0');
+    final menit = waktu.minute.toString().padLeft(2, '0');
+
+    return 'pukul $jam.$menit';
   }
 
   List<Menu> get menuTersaring {
     final kunci = _kataKunci.text.toLowerCase().trim();
 
-    var hasil = _daftar.where((menu) {
+    var hasil = _provider.daftar.where((menu) {
       return menu.nama.toLowerCase().contains(kunci) ||
           menu.kategori.toLowerCase().contains(kunci);
     }).toList();
@@ -96,15 +86,15 @@ class _HalamanMenuState extends State<HalamanMenu> {
 
   void _bukaRinciMenu(Menu menu) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => HalamanRinciMenu(menu: menu),
-      ),
+      MaterialPageRoute(builder: (context) => HalamanRinciMenu(menu: menu)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final menuTersedia = _daftar.where((menu) => menu.tersedia).toList();
+    final menuTersedia = _provider.daftar
+        .where((menu) => menu.tersedia)
+        .toList();
 
     final jumlahMenuTersedia = menuTersedia.length;
 
@@ -121,13 +111,28 @@ class _HalamanMenuState extends State<HalamanMenu> {
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
         actions: [
+          // Tombol membuka halaman Cek Lokasi
           IconButton(
-            tooltip: _tampilanGrid
-                ? 'Tampilkan daftar'
-                : 'Tampilkan petak',
-            icon: Icon(
-              _tampilanGrid ? Icons.view_list : Icons.grid_view,
-            ),
+            tooltip: 'Cek Lokasi',
+            icon: const Icon(Icons.location_on),
+            onPressed: () {
+              Navigator.pushNamed(context, '/lokasi');
+            },
+          ),
+
+          // Tombol membuka halaman Foto Menu
+          IconButton(
+            tooltip: 'Foto Menu',
+            icon: const Icon(Icons.camera_alt),
+            onPressed: () {
+              Navigator.pushNamed(context, '/foto-menu');
+            },
+          ),
+
+          // Tombol mengubah tampilan daftar dan petak
+          IconButton(
+            tooltip: _tampilanGrid ? 'Tampilkan daftar' : 'Tampilkan petak',
+            icon: Icon(_tampilanGrid ? Icons.view_list : Icons.grid_view),
             onPressed: () {
               setState(() {
                 _tampilanGrid = !_tampilanGrid;
@@ -136,6 +141,7 @@ class _HalamanMenuState extends State<HalamanMenu> {
           ),
         ],
       ),
+
       body: Column(
         children: [
           Padding(
@@ -162,6 +168,7 @@ class _HalamanMenuState extends State<HalamanMenu> {
               },
             ),
           ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Wrap(
@@ -173,9 +180,21 @@ class _HalamanMenuState extends State<HalamanMenu> {
               ],
             ),
           ),
-          Expanded(
-            child: _isiMenu(hasil),
-          ),
+
+          // Pemberitahuan jika data berasal dari cache
+          if (_provider.dariCache)
+            Container(
+              width: double.infinity,
+              color: Colors.amber.shade100,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                'Menampilkan data tersimpan per ${_format(_provider.diperbaruiPada)}',
+                style: const TextStyle(fontSize: 13, color: Colors.black87),
+              ),
+            ),
+
+          Expanded(child: _isiMenu(hasil)),
+
           SafeArea(
             top: false,
             child: Container(
@@ -197,34 +216,25 @@ class _HalamanMenuState extends State<HalamanMenu> {
   }
 
   Widget _isiMenu(List<Menu> hasil) {
-    if (_keadaan == KeadaanMuat.memuat) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+    if (_provider.keadaan == KeadaanMuat.memuat) {
+      return const Center(child: CircularProgressIndicator());
     }
 
-    if (_keadaan == KeadaanMuat.gagal) {
+    if (_provider.keadaan == KeadaanMuat.gagal) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.error_outline,
-                color: Colors.red,
-                size: 48,
-              ),
+              const Icon(Icons.error_outline, color: Colors.red, size: 48),
               const SizedBox(height: 12),
               Text(
-                _pesanGalat ?? 'Terjadi kesalahan',
+                _provider.pesanGalat ?? 'Terjadi kesalahan',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: _muat,
-                child: const Text('Coba Lagi'),
-              ),
+              ElevatedButton(onPressed: _muat, child: const Text('Coba Lagi')),
             ],
           ),
         ),
@@ -232,9 +242,7 @@ class _HalamanMenuState extends State<HalamanMenu> {
     }
 
     if (hasil.isEmpty) {
-      return const Center(
-        child: Text('Menu tidak ditemukan'),
-      );
+      return const Center(child: Text('Menu tidak ditemukan'));
     }
 
     if (_tampilanGrid) {
@@ -273,10 +281,7 @@ class _HalamanMenuState extends State<HalamanMenu> {
 
         return InkWell(
           onTap: () => _bukaRinciMenu(menu),
-          child: KartuMenu(
-            menu: menu,
-            onTap: () => _bukaRinciMenu(menu),
-          ),
+          child: KartuMenu(menu: menu, onTap: () => _bukaRinciMenu(menu)),
         );
       },
     );
@@ -284,9 +289,7 @@ class _HalamanMenuState extends State<HalamanMenu> {
 
   Widget _chipKategori(String kategori) {
     return ChoiceChip(
-      label: Text(
-        kategori[0].toUpperCase() + kategori.substring(1),
-      ),
+      label: Text(kategori[0].toUpperCase() + kategori.substring(1)),
       selected: _kategoriTerpilih == kategori,
       onSelected: (dipilih) {
         setState(() {

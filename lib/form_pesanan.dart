@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'menu.dart';
 import 'layanan_api.dart';
 import 'draft_pesanan.dart';
-import 'kunci_idempoten.dart';
+import 'hasil_kirim.dart';
+import 'sumber_lokal.dart';
+import 'repositori_pesanan_api.dart';
 
 class FormPesanan extends StatefulWidget {
   const FormPesanan({super.key, required this.menu});
@@ -38,19 +40,20 @@ class _FormPesananState extends State<FormPesanan> {
     });
 
     try {
-      final pesanan = await LayananApi().kirimPesanan(
-        _bangunDraft(),
-        kunciIdempoten: buatKunciIdempoten(),
+      final repositori = RepositoriPesananApi(
+        layanan: LayananApi(),
+        lokal: SumberLokalMenu(),
       );
+      final hasil = await repositori.buatPesanan(_bangunDraft());
 
       if (!mounted) return;
 
-      Navigator.of(context).pop<Pesanan>(pesanan);
+      Navigator.of(context).pop<HasilKirim>(hasil);
     } on GagalValidasi catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _galatNama = e.errors['nama_pembeli']?.first;
+        _galatNama = e.errors['nama_pembeli']?.first ?? e.pesan;
       });
     } catch (e) {
       if (!mounted) return;
@@ -100,7 +103,7 @@ class _FormPesananState extends State<FormPesanan> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<Pesanan>(
+    return PopScope<HasilKirim>(
       canPop: !_sudahDiisi,
       onPopInvokedWithResult: (sudahTutup, hasil) async {
         if (sudahTutup) return;
@@ -108,7 +111,7 @@ class _FormPesananState extends State<FormPesanan> {
         final jadiKeluar = await _tanyaKeluar();
 
         if (jadiKeluar && context.mounted) {
-          Navigator.of(context).pop<Pesanan>();
+          Navigator.of(context).pop<HasilKirim>();
         }
       },
       child: Scaffold(
@@ -145,11 +148,9 @@ class _FormPesananState extends State<FormPesanan> {
                     errorText: _galatNama,
                   ),
                   validator: (nilai) {
-                    if (nilai == null || nilai.trim().isEmpty) {
-                      return 'Nama wajib diisi';
-                    }
-
-                    if (nilai.trim().length < 3) {
+                    if (nilai != null &&
+                        nilai.trim().isNotEmpty &&
+                        nilai.trim().length < 3) {
                       return 'Nama minimal 3 huruf';
                     }
 

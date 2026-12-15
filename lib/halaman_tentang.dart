@@ -7,9 +7,7 @@ class HalamanTentang extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tentang')),
-      body: const Center(
-        child: Text('Aplikasi Kantin Informatika'),
-      ),
+      body: const Center(child: Text('Aplikasi Kantin Informatika')),
     );
   }
 }

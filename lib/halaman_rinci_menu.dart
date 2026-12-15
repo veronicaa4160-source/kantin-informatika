@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'menu.dart';
 import 'form_pesanan.dart';
-import 'layanan_api.dart';
+import 'hasil_kirim.dart';
 
 class HalamanRinciMenu extends StatefulWidget {
   const HalamanRinciMenu({super.key, required this.menu});
@@ -17,8 +17,8 @@ class _HalamanRinciMenuState extends State<HalamanRinciMenu> {
   bool _sudahDipesan = false;
 
   Future<void> _bukaForm() async {
-    final hasil = await Navigator.of(context).push<Pesanan>(
-      MaterialPageRoute<Pesanan>(
+    final hasil = await Navigator.of(context).push<HasilKirim>(
+      MaterialPageRoute<HasilKirim>(
         builder: (context) => FormPesanan(menu: widget.menu),
       ),
     );
@@ -29,8 +29,10 @@ class _HalamanRinciMenuState extends State<HalamanRinciMenu> {
       _sudahDipesan = true;
     });
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Pesanan berhasil dibuat')));
+    final pesan = hasil.diantrekan
+        ? 'Pesanan disimpan dan menunggu terkirim'
+        : 'Pesanan berhasil dibuat';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
   }
 
   @override
